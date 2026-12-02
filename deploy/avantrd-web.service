@@ -1,0 +1,26 @@
+# systemd service for the AvantRD web app
+# Copy to: /etc/systemd/system/avantrd-web.service
+
+[Unit]
+Description=AvantRD Remote Support web
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/avantrd/web
+ExecStart=/opt/avantrd/web/Web
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+User=www-data
+Group=www-data
+# Creates /var/lib/avantrd (owned by www-data) for the login keys.
+# 0700: only the app can read the keys (with them anyone could make a valid admin login cookie).
+StateDirectory=avantrd
+StateDirectoryMode=0700
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5050
+Environment=DOTNET_NOLOGO=1
+SyslogIdentifier=avantrd-web
+
+[Install]
+WantedBy=multi-user.target

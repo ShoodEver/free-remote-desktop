@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AvantRD.Agent.Windows</RootNamespace>
+    <!-- Fast pixel conversion (Video\Nv12Converter.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Captures the screen at its real resolution on scaled (high DPI) displays. -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <!-- Server the Release agent connects to. Set your own in AgentServer.props (copy AgentServer.example.props).
+       AgentServer.props is private (not on GitHub). Debug builds always use http://localhost:5050. -->
+  <PropertyGroup>
+    <AgentServerUrl>https://rd.example.com</AgentServerUrl>
+  </PropertyGroup>
+  <Import Project="AgentServer.props" Condition="Exists('AgentServer.props')" />
+
+  <ItemGroup>
+    <AssemblyMetadata Include="AgentServerUrl" Value="$(AgentServerUrl)" />
+  </ItemGroup>
+
+  <!-- Stops a Release build that would connect to the placeholder server. -->
+  <Target Name="CheckAgentServerUrl" BeforeTargets="BeforeBuild" Condition="'$(Configuration)' == 'Release' And '$(AgentServerUrl)' == 'https://rd.example.com'">
+    <Error Text="Set your server URL: copy AgentServer.example.props to AgentServer.props (next to Agent.Windows.csproj) and edit AgentServerUrl." />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Agent.Core\Agent.Core.csproj" />
+  </ItemGroup>
+
+</Project>

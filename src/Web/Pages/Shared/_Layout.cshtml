@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is string title ? title + " - AvantRD" : "AvantRD Remote Support")</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/">AvantRD Remote Support</a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <nav>
+                <a href="/Admin">Codes</a>
+                <form method="post" asp-page="/Logout" class="inline">
+                    <button type="submit" class="link">Log out</button>
+                </form>
+            </nav>
+        }
+    </header>
+    <main class="@(ViewData["Wide"] is true ? "container wide" : "container")">
+        @RenderBody()
+    </main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

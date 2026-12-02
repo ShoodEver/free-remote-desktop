@@ -1,0 +1,21 @@
+# ---- Private files - never on GitHub ----
+# Real settings (admin password hash, TURN secret, server address). Public copies: *.example.*
+src/Web/appsettings.Production.json
+src/Web/appsettings.Development.json
+src/Agent.Windows/AgentServer.props
+deploy/coturn/turnserver.conf
+# The owner's own server files (public versions: avantrd-web.service, nginx/avantrd.*)
+deploy/shadyassy-web.service
+deploy/nginx/shadyassy.tpl
+deploy/nginx/shadyassy.stpl
+# Private project notes and leftovers
+MD/
+_to_delete/
+
+# ---- Build output and IDE files ----
+publish/
+bin/
+obj/
+.vs/
+*.user
+*.log

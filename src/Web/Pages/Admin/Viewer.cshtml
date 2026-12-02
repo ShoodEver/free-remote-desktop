@@ -1,0 +1,48 @@
+@page "{code}"
+@model ViewerModel
+@{
+    ViewData["Title"] = "Viewer " + SessionCodeService.Format(Model.Code);
+    ViewData["Wide"] = true;
+}
+<div id="viewer" class="viewer" data-code="@Model.Code">
+    <div class="viewer-bar">
+        <span class="code-small">@SessionCodeService.Format(Model.Code)</span>
+        <span id="viewerStatus" class="status">Connecting...</span>
+        <span class="spacer"></span>
+        <button type="button" id="fullscreenBtn" class="secondary">Full screen</button>
+        <button type="button" id="endBtn" class="danger-btn">End session</button>
+    </div>
+    <div id="screenArea" class="screen-area">
+        <div id="stage" class="stage" tabindex="0">
+            <video id="remoteVideo" autoplay playsinline muted></video>
+        </div>
+        <aside id="tools" class="tools collapsed">
+            <button type="button" id="toolsToggle" class="tools-toggle" title="Show / hide commands">&#9664;</button>
+            <div class="tools-body">
+                <button type="button" id="cadBtn" class="tool" title="Needs full control">Ctrl+Alt+Del</button>
+                <button type="button" class="tool" data-keys="MetaLeft,KeyR">Win+R</button>
+                <button type="button" class="tool" data-keys="MetaLeft,KeyE">Win+E</button>
+                <button type="button" class="tool" data-keys="ControlLeft,AltLeft,Tab">Open Apps</button>
+                <button type="button" class="tool" data-keys="ControlLeft,ShiftLeft,Escape">Task Manager</button>
+                <div id="offerBox" class="files-box" hidden>
+                    <span id="offerText"></span>
+                    <button type="button" id="offerBtn" class="tool">Download</button>
+                </div>
+                <div id="progressBox" class="files-box" hidden>
+                    <span id="progressText"></span>
+                    <progress id="progressBar" max="1" value="0"></progress>
+                    <button type="button" id="cancelBtn" class="tool">Cancel</button>
+                </div>
+                <p id="clipNote" class="tools-note"></p>
+            </div>
+        </aside>
+    </div>
+    <p class="hint">Click inside the screen to control it. While it has focus, your keyboard goes to the user's PC. Copy / paste works both ways (text and images). Files: drop them on the screen, then Paste on the remote PC; files copied on the remote PC can be downloaded from the panel.</p>
+</div>
+
+<script type="application/json" id="iceServers">@Html.Raw(Model.IceServersJson)</script>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/viewer.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,22 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Remote Support";
+}
+<div class="card narrow">
+    <h1>Remote Support</h1>
+    @if (Model.AgentAvailable)
+    {
+        <ol class="steps">
+            <li>Click <strong>Download</strong>.</li>
+            <li>Open the downloaded file.</li>
+            <li>Type the code you received from your technician.</li>
+            <li>Click <strong>Approve</strong> to let your technician connect.</li>
+        </ol>
+        <a class="button" href="/agent">Download</a>
+    }
+    else
+    {
+        <p class="error">The support program is not available yet.</p>
+    }
+</div>

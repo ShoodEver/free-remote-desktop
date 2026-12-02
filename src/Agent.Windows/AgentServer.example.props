@@ -1,0 +1,7 @@
+<!-- Copy this file to AgentServer.props (same folder) and set your own server URL.
+     Release builds of the agent connect to it. AgentServer.props is not committed to git. -->
+<Project>
+  <PropertyGroup>
+    <AgentServerUrl>https://rd.example.com</AgentServerUrl>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Web/Web.csproj" />
+  <Project Path="Agent.Core/Agent.Core.csproj" />
+  <Project Path="Agent.Windows/Agent.Windows.csproj" />
+</Solution>

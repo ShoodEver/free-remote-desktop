@@ -1,0 +1,172 @@
+@page
+@model FakeAgentModel
+@{
+    ViewData["Title"] = "Fake agent";
+}
+<div class="card narrow">
+    <h1>Fake agent</h1>
+    <p class="hint">Development only. Acts like the Windows agent: shares this browser's screen and shows the input it receives.</p>
+
+    <label>
+        Downloaded file name or key
+        <input id="fileName" placeholder="AvantRD-Support-XXXXXXXXXX.exe" autocomplete="off" />
+    </label>
+    <button type="button" id="connectBtn">Run agent</button>
+
+    <div id="approveBox" class="approve-box" hidden>
+        <p><strong>Your technician wants to connect to this PC.</strong></p>
+        <p class="hint">Approve will ask which screen to share.</p>
+        <button type="button" id="approveBtn">Approve</button>
+        <button type="button" id="declineBtn" class="secondary">Decline</button>
+    </div>
+
+    <p id="mousePos" class="hint"></p>
+    <pre id="log" class="log"></pre>
+</div>
+
+<script type="application/json" id="iceServers">@Html.Raw(Model.IceServersJson)</script>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script>
+        const iceServers = JSON.parse(document.getElementById('iceServers').textContent);
+        const logEl = document.getElementById('log');
+        const mouseEl = document.getElementById('mousePos');
+        const approveBox = document.getElementById('approveBox');
+
+        function log(text) {
+            logEl.textContent += new Date().toLocaleTimeString() + '  ' + text + '\n';
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        // Same rule the real agent will use: 10 chars after "AvantRD-Support-".
+        function extractKey(input) {
+            const match = input.match(/AvantRD-Support-([0-9A-Za-z]{10})/i);
+            if (match) return match[1].toUpperCase();
+            const bare = input.trim();
+            return /^[0-9A-Za-z]{10}$/.test(bare) ? bare.toUpperCase() : null;
+        }
+
+        let connection = null;
+        let stream = null;
+        let pc = null;
+        let inputChannel = null;
+        let pendingIce = [];
+
+        const connectBtn = document.getElementById('connectBtn');
+        connectBtn.onclick = () => {
+            connectBtn.disabled = true; // one agent run per page load
+            runAgent().catch(err => log('ERROR: ' + err));
+        };
+
+        async function runAgent() {
+            log('Run agent clicked.');
+            const key = extractKey(document.getElementById('fileName').value);
+            if (!key) { log('No key found in the file name.'); connectBtn.disabled = false; return; }
+
+            connection = new signalR.HubConnectionBuilder().withUrl('/hub/support').build();
+            connection.on('SessionEnded', () => { log('Technician ended the session.'); stopAll(); });
+            connection.on('ViewerJoined', () => { log('Technician opened the viewer. Starting video...'); startPeer().catch(err => log('ERROR: ' + err)); });
+            connection.on('ViewerLeft', () => { log('Technician closed the viewer.'); closePeer(); });
+            connection.on('Signal', (type, data) => onSignal(type, data).catch(err => log('ERROR: ' + err)));
+            connection.onclose(() => log('Disconnected.'));
+
+            log('Connecting to server...');
+            const t0 = performance.now();
+            await connection.start();
+            log('Connected in ' + Math.round(performance.now() - t0) + ' ms. Sending key ' + key + '...');
+            const ok = await connection.invoke('AgentHello', key);
+            if (!ok) {
+                log('Key rejected (wrong, expired or already used).');
+                await connection.stop();
+                return;
+            }
+            log('Key accepted. Waiting for user approval.');
+            approveBox.hidden = false;
+        }
+
+        async function approve() {
+            try {
+                stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+            } catch (err) {
+                log('Screen share cancelled: ' + err.message);
+                return; // keep the Approve box visible
+            }
+            approveBox.hidden = true;
+            stream.getVideoTracks()[0].onended = () => { log('Screen share stopped.'); stopAll(); };
+            await connection.invoke('AgentApproval', true);
+            log('Approved. Sharing screen. Waiting for technician.');
+        }
+
+        async function decline() {
+            approveBox.hidden = true;
+            await connection.invoke('AgentApproval', false);
+            log('Declined.');
+            await connection.stop();
+        }
+
+        function sendSignal(type, payload) {
+            return connection.invoke('SignalToViewer', type, JSON.stringify(payload));
+        }
+
+        // Agent creates the offer: it owns the video and the input channel.
+        async function startPeer() {
+            closePeer();
+            pendingIce = [];
+            pc = new RTCPeerConnection({ iceServers });
+            stream.getTracks().forEach(track => pc.addTrack(track, stream));
+
+            inputChannel = pc.createDataChannel('input', { ordered: true });
+            inputChannel.onopen = () => log('Input channel open.');
+            inputChannel.onmessage = e => showInput(e.data);
+
+            pc.onicecandidate = e => { if (e.candidate) sendSignal('ice', e.candidate).catch(() => { }); };
+            pc.onconnectionstatechange = () => { if (pc) log('Peer: ' + pc.connectionState); };
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await sendSignal('offer', pc.localDescription);
+        }
+
+        async function onSignal(type, data) {
+            if (!pc) return;
+            const msg = JSON.parse(data);
+            if (type === 'answer') {
+                await pc.setRemoteDescription(msg);
+                for (const candidate of pendingIce) await pc.addIceCandidate(candidate);
+                pendingIce = [];
+            } else if (type === 'ice') {
+                if (pc.remoteDescription) await pc.addIceCandidate(msg);
+                else pendingIce.push(msg);
+            }
+        }
+
+        function showInput(raw) {
+            const m = JSON.parse(raw);
+            if (m.t === 'mm') {
+                mouseEl.textContent = 'Mouse: ' + (m.x * 100).toFixed(1) + '%, ' + (m.y * 100).toFixed(1) + '%';
+            } else if (m.t === 'md' || m.t === 'mu') {
+                log((m.t === 'md' ? 'Mouse down ' : 'Mouse up ') + ['left', 'middle', 'right'][m.b] + ' at ' + (m.x * 100).toFixed(1) + '%, ' + (m.y * 100).toFixed(1) + '%');
+            } else if (m.t === 'wh') {
+                log('Wheel ' + m.dy);
+            } else if (m.t === 'kd') {
+                log('Key down ' + m.code + ' (' + m.key + ')');
+            }
+        }
+
+        function closePeer() {
+            if (inputChannel) { inputChannel.close(); inputChannel = null; }
+            if (pc) { pc.close(); pc = null; }
+        }
+
+        function stopAll() {
+            closePeer();
+            if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+            approveBox.hidden = true;
+            if (connection) connection.stop();
+        }
+
+        document.getElementById('approveBtn').onclick = () => approve().catch(err => log('ERROR: ' + err));
+        document.getElementById('declineBtn').onclick = () => decline().catch(err => log('ERROR: ' + err));
+    </script>
+}

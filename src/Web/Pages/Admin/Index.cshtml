@@ -1,0 +1,63 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Session codes";
+}
+<div class="card">
+    <h1>Session codes</h1>
+
+    <form method="post" asp-page-handler="Create">
+        <button type="submit">Generate new code</button>
+    </form>
+
+    @if (Model.NewCode is not null)
+    {
+        <div class="new-code">
+            <span class="code" id="newCode">@SessionCodeService.Format(Model.NewCode)</span>
+            <button type="button" class="secondary" onclick="copyCode(this)">Copy</button>
+        </div>
+        <p class="hint">Send this code to the user. It expires in @((int)SessionCodeService.Lifetime.TotalMinutes) minutes and is used up once the user connects.</p>
+    }
+
+    <h2>Sessions <span id="liveDot" class="live-dot" title="Live updates"></span></h2>
+    <p id="emptyText" class="hint">No sessions.</p>
+    <table id="sessionsTable" hidden>
+        <thead>
+            <tr><th>Code</th><th>Status</th><th>Expires in</th><th></th></tr>
+        </thead>
+        <tbody id="sessionsBody"></tbody>
+    </table>
+
+    @if (Model.Blocked.Count > 0)
+    {
+        <h2>Blocked IPs</h2>
+        <p class="hint">Locked for 15 minutes after too many wrong tries. Refresh the page to see new ones.</p>
+        <table>
+            <thead>
+                <tr><th>IP</th><th>Reason</th><th>Unlocks in</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model.Blocked)
+                {
+                    <tr>
+                        <td>@b.Ip</td>
+                        <td>@b.Reason</td>
+                        <td>@b.MinutesLeft min</td>
+                        <td>
+                            <form method="post" asp-page-handler="Unblock">
+                                <input type="hidden" name="ip" value="@b.Ip" />
+                                <input type="hidden" name="kind" value="@b.Kind" />
+                                <button type="submit" class="secondary">Unblock</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/admin-sessions.js" asp-append-version="true"></script>
+}
